@@ -36,7 +36,10 @@ label>input,label>select,label>textarea{margin-top:4px;font-weight:400;font-size
 
 .flyer{background:var(--flyer);padding:28px 28px 0}
 .flyer label{font-size:28px;line-height:1.3;font-weight:800}
-.flyer .ask{display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:end}
+.flyer .ask{display:grid;grid-template-columns:1fr 200px 120px;gap:12px;align-items:end}
+.flyer #go{min-height:56px;font-size:21px}
+#hits{background:var(--paper);padding:28px;margin-top:20px;scroll-margin-top:12px}
+#hits .sites{margin-top:12px}
 .flyer .ask label+label{font-size:14px}
 .flyer #word{font-size:21px;min-height:56px;border:2px solid var(--ink);margin-top:10px}
 .flyer #place{min-height:56px}
@@ -94,12 +97,14 @@ a{color:var(--link);font-weight:700}
  nav{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));z-index:5}
  nav button{flex:1;padding:8px 4px}
  .flyer{padding:20px 16px 0}.flyer label{font-size:21px}
- .flyer .ask,.two,.sites{grid-template-columns:1fr}
+ .two,.sites{grid-template-columns:1fr}
+ .flyer .ask{grid-template-columns:1fr 104px}.flyer .ask label:first-child{grid-column:1/3}
  .two{gap:16px}
  .tears{grid-template-columns:repeat(6,1fr);margin:0 -16px}
  .tear:nth-child(n+7){display:none}
  .filters{flex-wrap:nowrap;overflow-x:auto;margin:24px -16px 12px;padding:3px 16px}
  .filters .chip{flex:none}.filters{scrollbar-width:none}
+ #hits{padding:20px 16px}
  .board{padding:4px 16px 16px}.sheet{padding:20px 16px}
  .group{grid-template-columns:1fr;gap:4px}.group h3{padding:0}
  .grid{grid-template-columns:1fr 1fr}.w4{grid-column:span 2}
@@ -116,20 +121,22 @@ a{color:var(--link);font-weight:700}
 <div class="wrap">
 <header><h1>일감판</h1>
 <nav role="tablist" aria-label="화면 고르기">
-<button role="tab" data-tab="find">찾기</button><button role="tab" data-tab="cv">이력서 추천</button><button role="tab" data-tab="saved">찜한 공고</button>
+<button role="tab" data-tab="find">일자리</button><button role="tab" data-tab="cv">이력서 추천</button><button role="tab" data-tab="saved">찜한 공고</button>
 </nav></header>
 
 <main>
 <section id="find">
  <div class="flyer">
-  <div class="ask">
+  <form class="ask" id="ask">
    <label for="word">어떤 일을 찾으세요?<input id="word" autocomplete="off" placeholder="예: 영상 강사"></label>
    <label for="place">지역<input id="place" autocomplete="off" placeholder="비우면 전국"></label>
-  </div>
+   <button class="btn main" id="go">찾기</button>
+  </form>
   <div class="chips" id="words"></div>
   <p class="tearhead" id="tearhead"></p>
   <div class="tears" id="tears"></div>
  </div>
+ <div id="hits" tabindex="-1" hidden></div>
  <div class="filters" id="filters" role="group" aria-label="갈래"></div>
  <p class="note" id="legend">‘바로 검색’은 검색 결과가 열리고, ‘첫 화면’은 찾는 말을 복사해 주니 그곳 검색 칸에 붙여 넣으세요. ‘확인 못 함’은 자동 확인을 막아 둔 곳이라 직접 눌러 봐야 합니다.</p>
  <div class="board" id="board" style="margin-top:12px"></div>
@@ -263,7 +270,7 @@ function clean(d){d=d&&typeof d==='object'?d:{};const p=d.profile;const arr=(a,o
  return{word:str(d.word,60),place:str(d.place,40),seen:d.seen&&typeof d.seen==='object'?d.seen:{},jobs:arr(d.jobs,x=>x&&x.title).map(cleanJob),
  profile:p&&Array.isArray(p.fields)?{fields:p.fields.filter(f=>f&&FIELDS.some(x=>x.name===f.name)).map(f=>({name:f.name,n:Number(f.n)||0,hits:arr(f.hits,x=>typeof x==='string')})),regions:arr(p.regions,x=>REGIONS.includes(x)),certs:arr(p.certs,x=>CERTS.includes(x)),years:Number(p.years)||0}:null}}
 let S;try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch{S=clean()}
-let cat='전체',timer;
+let cat='전체',timer,asked=false;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{toast('이 브라우저가 저장을 막고 있습니다. 보관 파일로 저장해 두세요.');return false}}
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,3500)}
 const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -288,7 +295,16 @@ function openSite(name){
  S.seen[name]=today();save();renderFind();
  if(c)c.then(ok=>ok&&toast(`‘${q}’을(를) 복사했습니다. ${name} 검색 칸에 붙여 넣으세요.`));
 }
+function renderHits(){
+ const e=$('#hits'),q=query();e.hidden=!asked||!q;if(e.hidden)return;
+ e.innerHTML=`<h2>‘${esc(q)}’ 공고 보기</h2><p class="note">사이트를 누르면 이 말로 찾은 공고가 새 창에 열립니다. 공고는 각 사이트에서 보여 줍니다.</p><ul class="sites">${SITES.filter(s=>s.st==='q').map(s=>`<li><button class="site" data-open="${s.name}"><b>${s.name}</b><small>${s.desc}</small><em class="ok">공고 보기</em></button></li>`).join('')}</ul>`;
+}
+function find(){
+ if(!S.word.trim()){toast('찾을 일을 먼저 적어 주세요. 예: 영상 강사');$('#word').focus();return}
+ asked=true;renderHits();const e=$('#hits');e.focus({preventScroll:true});e.scrollIntoView({block:'start'});
+}
 function renderFind(){
+ renderHits();
  const f=S.profile?.fields||[];
  const words=f.length?[...new Set(f.slice(0,3).flatMap(x=>field(x.name).words))].slice(0,7):['강사','방과후 강사','학원 강사','사무 보조','카페'];
  $('#words').innerHTML=words.map(w=>`<button class="chip" data-word="${esc(w)}" aria-pressed="${w===S.word}">${esc(w)}</button>`).join('');
@@ -368,7 +384,7 @@ document.addEventListener('click',async ev=>{
  if(d.tab)show(d.tab);
  else if(d.open)openSite(d.open);
  else if(d.cat){cat=d.cat;const x=$('#filters').scrollLeft;renderFind();$('#filters').scrollLeft=x}
- else if(d.word){S.word=d.word;$('#word').value=d.word;save();d.go?show('find'):renderFind()}
+ else if(d.word){S.word=d.word;$('#word').value=d.word;save();if(d.go)show('find');renderFind();find()}
  else if(d.del){const j=S.jobs.find(x=>x.id===d.del);if(j&&confirm(`‘${j.title}’ 공고를 지울까요? 되돌릴 수 없습니다.`)){S.jobs=S.jobs.filter(x=>x!==j);save();renderJobs()}}
  else if(d.share){const j=S.jobs.find(x=>x.id===d.share);if(!j)return;const t=shareText(j);
   if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}}
@@ -379,8 +395,9 @@ document.addEventListener('click',async ev=>{
  else if(b.id==='take'){const j=parseShare($('#paste').value);if(!j)return toast('‘제목:’ 줄을 찾지 못했습니다. 받은 글을 전부 붙여 넣어 주세요.');S.jobs.push(j);if(save())toast('공고를 저장했습니다.');$('#paste').value='';$('#pastebox').open=false;renderJobs()}
  else if(b.id==='export'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`일감판_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 });
-$('#word').addEventListener('input',e=>{S.word=e.target.value.slice(0,60);save();document.querySelectorAll('#words .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.word===S.word))});
-$('#place').addEventListener('input',e=>{S.place=e.target.value.slice(0,40);save()});
+$('#word').addEventListener('input',e=>{S.word=e.target.value.slice(0,60);save();renderHits();document.querySelectorAll('#words .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.word===S.word))});
+$('#place').addEventListener('input',e=>{S.place=e.target.value.slice(0,40);save();renderHits()});
+$('#ask').addEventListener('submit',e=>{e.preventDefault();find()});
 $('#sort').addEventListener('change',renderJobs);
 $('#jobs').addEventListener('change',e=>{const j=S.jobs.find(x=>x.id===e.target.dataset.status);if(j){j.status=e.target.value;save()}});
 $('#form').addEventListener('submit',e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));if(o.url&&!safeUrl(o.url))return toast('주소는 http나 https로 시작해야 합니다.');o.title=o.title.trim();if(!o.title)return toast('공고 제목을 적어 주세요.');o.pay=o.pay.replace(/[^\d]/g,'');S.jobs.push(cleanJob(o));if(save())toast('공고를 저장했습니다.');e.target.reset();$('#addbox').open=false;renderJobs()});
