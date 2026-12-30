@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>일감판</title>
+<style>
+:root{--wall:#dfe7e4;--paper:#fff;--ink:#14312b;--soft:#4b625c;--line:#c3d0cb;--flyer:#ffd84a;--link:#0b5f4c;--warn:#a3301c}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scrollbar-gutter:stable}
+body{margin:0;background:var(--wall);color:var(--ink);font:16px/1.6 "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+[hidden]{display:none!important}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 104px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0}
+h1{font-size:21px;line-height:1.2;margin:0;font-weight:800}
+h2{font-size:21px;line-height:1.3;margin:0 0 4px;font-weight:800}
+h3{font-size:16px;margin:0;font-weight:800}
+p{margin:0}
+.note{color:var(--soft);font-size:14px}
+nav{display:flex;gap:4px}
+nav button{border:0;background:none;padding:10px 14px;min-height:44px;border-radius:8px;font-weight:700;color:var(--soft)}
+nav button[aria-selected=true]{background:var(--ink);color:#fff}
+.btn{border:1px solid var(--ink);background:var(--paper);border-radius:8px;padding:9px 16px;min-height:44px;font-weight:700}
+.btn.main{background:var(--ink);color:#fff}
+.btn.plain{border-color:transparent;background:none;color:var(--link);padding:9px 8px}
+input,select,textarea{width:100%;border:1px solid #71857f;border-radius:8px;background:#fff;padding:9px 12px;min-height:44px}
+textarea{min-height:190px;resize:vertical}
+label{display:block;font-size:14px;font-weight:700}
+label>input,label>select,label>textarea{margin-top:4px;font-weight:400;font-size:16px}
+
+.flyer{background:var(--flyer);padding:28px 28px 0}
+.flyer label{font-size:28px;line-height:1.3;font-weight:800}
+.flyer .ask{display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:end}
+.flyer .ask label+label{font-size:14px}
+.flyer #word{font-size:21px;min-height:56px;border:2px solid var(--ink);margin-top:10px}
+.flyer #place{min-height:56px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{border:1px solid var(--ink);background:none;border-radius:99px;padding:6px 14px;min-height:40px;font-size:14px;font-weight:700}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff}
+.tearhead{margin:24px 0 10px;font-size:14px;font-weight:700}
+.tears{display:grid;grid-template-columns:repeat(8,1fr);margin:0 -28px;border-top:2px dashed var(--ink)}
+.tear{display:flex;align-items:center;justify-content:center;height:132px;border:0;border-left:2px dashed var(--ink);background:none;writing-mode:vertical-rl;text-orientation:upright;font-weight:800;font-size:16px;letter-spacing:.02em;padding:0;white-space:nowrap}
+.tear:first-child{border-left:0}
+.tear.seen{background:var(--wall);color:var(--soft);font-weight:400}
+@media(hover:hover){.tear:hover{background:#fff}}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:32px 0 12px}
+.board{background:var(--paper);padding:8px 28px 24px}
+.group{display:grid;grid-template-columns:150px 1fr;gap:0 24px;padding:20px 0;border-top:1px solid var(--line)}
+.group:first-child{border-top:0}
+.group h3{padding-top:10px}
+.sites{display:grid;grid-template-columns:1fr 1fr;gap:0 24px;list-style:none;margin:0;padding:0}
+.site{width:100%;display:grid;grid-template-columns:1fr auto;gap:0 12px;align-items:center;text-align:left;border:0;background:none;padding:8px 0;min-height:56px}
+.site b{color:var(--link);text-decoration:underline;text-underline-offset:3px}
+.site small{grid-column:1;color:var(--soft);font-size:14px;line-height:1.4}
+.site em{grid-column:2;grid-row:1/3;font-style:normal;font-size:14px;color:var(--soft);text-align:right}
+.site em.ok{color:var(--ink);font-weight:700}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.sheet{background:var(--paper);padding:28px}
+.stack>*+*{margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.result{list-style:none;margin:0;padding:0}
+.result li{padding:12px 0;border-top:1px solid var(--line)}
+.result li:first-child{border-top:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.w2{grid-column:span 2}.w4{grid-column:span 4}
+details>summary{cursor:pointer;font-weight:700;min-height:44px;padding:9px 16px;border:1px solid var(--ink);border-radius:8px;width:max-content;max-width:100%}
+details{margin-top:8px}
+details[open]{padding-bottom:16px}
+#saved h2+.note{margin-bottom:16px}
+#result>div+div{margin-top:32px}
+#result h3+*{margin-top:8px}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th{font-size:14px;color:var(--soft);text-align:left;padding:8px 12px 8px 0;border-bottom:2px solid var(--ink);white-space:nowrap}
+td{padding:12px 12px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+td .btn.plain{min-height:40px;padding:4px 8px 4px 0;font-size:14px}
+td select{min-width:104px}
+.late{color:var(--warn);font-weight:700}
+.empty{padding:32px 0;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:8px;width:max-content;max-width:calc(100vw - 40px);z-index:9}
+a{color:var(--link);font-weight:700}
+
+@media(max-width:760px){
+ .wrap{padding:0 16px 104px}
+ header{padding:16px 0}
+ nav{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:8px 12px calc(8px + env(safe-area-inset-bottom));z-index:5}
+ nav button{flex:1;padding:8px 4px}
+ .flyer{padding:20px 16px 0}.flyer label{font-size:21px}
+ .flyer .ask,.two,.sites{grid-template-columns:1fr}
+ .two{gap:16px}
+ .tears{grid-template-columns:repeat(6,1fr);margin:0 -16px}
+ .tear:nth-child(n+7){display:none}
+ .filters{flex-wrap:nowrap;overflow-x:auto;margin:24px -16px 12px;padding:3px 16px}
+ .filters .chip{flex:none}.filters{scrollbar-width:none}
+ .board{padding:4px 16px 16px}.sheet{padding:20px 16px}
+ .group{grid-template-columns:1fr;gap:4px}.group h3{padding:0}
+ .grid{grid-template-columns:1fr 1fr}.w4{grid-column:span 2}
+ thead{display:none}
+ table,tbody{display:block}
+ tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;padding:16px 0;border-bottom:1px solid var(--line)}
+ td{display:block;border:0;padding:0}
+ td:nth-child(1),td:nth-child(6),td:nth-child(7){grid-column:1/3}
+ td[data-l]:before{content:attr(data-l);display:block;font-size:14px;color:var(--soft)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>일감판</h1>
+<nav role="tablist" aria-label="화면 고르기">
+<button role="tab" data-tab="find">찾기</button><button role="tab" data-tab="cv">이력서 추천</button><button role="tab" data-tab="saved">찜한 공고</button>
+</nav></header>
+
+<main>
+<section id="find">
+ <div class="flyer">
+  <div class="ask">
+   <label for="word">어떤 일을 찾으세요?<input id="word" autocomplete="off" placeholder="예: 영상 강사"></label>
+   <label for="place">지역<input id="place" autocomplete="off" placeholder="비우면 전국"></label>
+  </div>
+  <div class="chips" id="words"></div>
+  <p class="tearhead" id="tearhead"></p>
+  <div class="tears" id="tears"></div>
+ </div>
+ <div class="filters" id="filters" role="group" aria-label="갈래"></div>
+ <p class="note" id="legend">‘바로 검색’은 검색 결과가 열리고, ‘첫 화면’은 찾는 말을 복사해 주니 그곳 검색 칸에 붙여 넣으세요. ‘확인 못 함’은 자동 확인을 막아 둔 곳이라 직접 눌러 봐야 합니다.</p>
+ <div class="board" id="board" style="margin-top:12px"></div>
+</section>
+
+<section id="cv" hidden>
+ <div class="two">
+  <div class="sheet stack">
+   <div><h2>이력서 넣기</h2><p class="note">이 기기 안에서만 읽습니다. 원문은 저장하지 않고, 뽑아낸 분야와 조건만 남깁니다.</p></div>
+   <label for="file">파일에서 가져오기<input type="file" id="file" accept=".docx,.hwpx,.txt"></label>
+   <p class="note">워드(docx)·한글(hwpx)·글 파일을 읽습니다. PDF나 옛 한글(hwp)은 내용을 복사해 아래에 붙여 넣으세요.</p>
+   <label for="text">이력서 내용<textarea id="text" placeholder="경력, 자격증, 가르쳐 본 과목, 희망 지역을 적어 주세요"></textarea></label>
+   <button class="btn main" id="analyze">분석하고 추천받기</button>
+  </div>
+  <div class="sheet stack" id="result" aria-live="polite"></div>
+ </div>
+</section>
+
+<section id="saved" hidden>
+ <div class="sheet">
+  <h2>찜한 공고</h2><p class="note">이 기기에만 저장됩니다.</p>
+  <details id="addbox"><summary>공고 적어 넣기</summary>
+   <form id="form" class="grid" style="margin-top:8px">
+    <label class="w2">공고 제목<input name="title" required maxlength="120"></label>
+    <label class="w2">공고 주소<input name="url" type="url" placeholder="https://"></label>
+    <label>급여 기준<select name="unit"><option>시급</option><option>건당</option><option>일급</option><option>월급</option></select></label>
+    <label>금액(원)<input name="pay" inputmode="numeric"></label>
+    <label>지역<input name="place" maxlength="40"></label>
+    <label>마감일<input name="due" type="date"></label>
+    <label class="w4">메모와 자격 조건<input name="memo" maxlength="500" placeholder="요일, 시간, 필요한 자격"></label>
+    <div class="w4 row"><button class="btn main">공고 저장</button></div>
+   </form></details>
+  <details id="pastebox"><summary>친구가 보낸 공고 붙여 넣기</summary>
+   <div class="stack"><textarea id="paste" aria-label="친구가 보낸 글" style="min-height:120px" placeholder="‘친구에게 보내기’로 받은 글을 그대로 붙여 넣으세요"></textarea><button class="btn main" id="take">공고 저장</button></div></details>
+  <div class="row" style="margin-top:12px"><label style="width:180px">줄 세우기<select id="sort"><option value="score">나와 맞는 순</option><option value="due">마감 빠른 순</option><option value="new">최근 저장 순</option></select></label></div>
+  <div id="jobs"></div>
+  <div class="row" style="margin-top:20px"><button class="btn" id="export">보관 파일로 저장</button><label class="btn" style="font-size:16px">보관 파일 불러오기<input type="file" id="import" accept=".json" style="position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0"></label></div>
+ </div>
+</section>
+</main>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+// 상태: q=검색 주소 확인, h=첫 화면 열림 확인, u=자동 확인이 막혀 열림을 확인 못 함
+const CATS=['알바','일반 취업','정부·공공','학교·교직','어린이','센터·복지','개인 강의','온라인 강의','커뮤니티'];
+const SITES=[
+['알바몬','알바','단기·장기 알바','q','https://www.albamon.com/total-search?keyword={q}'],
+['알바천국','알바','단기·장기 알바','q','https://www.alba.co.kr/search/Search?WsSrchWord={q}'],
+['당근알바','알바','동네 알바, 동네는 당근에서 고름','q','https://www.daangn.com/kr/jobs/?search={q}'],
+['벼룩시장','알바','동네 일자리','h','https://www.findjob.co.kr/'],
+['잡코리아','일반 취업','정규직·계약직','q','https://www.jobkorea.co.kr/Search/?stext={q}'],
+['사람인','일반 취업','정규직·계약직','u','https://www.saramin.co.kr/zf_user/search?searchword={q}'],
+['원티드','일반 취업','IT·기획·디자인','q','https://www.wanted.co.kr/search?query={q}&tab=position'],
+['인크루트','일반 취업','정규직·계약직','q','https://search.incruit.com/list/search.asp?col=job&kw={q}'],
+['링커리어','일반 취업','신입·인턴·대외활동','q','https://linkareer.com/search?q={q}'],
+['인디드','일반 취업','여러 곳 공고 모음','u','https://kr.indeed.com/jobs?q={q}'],
+['잡플래닛','일반 취업','회사 후기와 공고','u','https://www.jobplanet.co.kr/'],
+['위시켓','일반 취업','IT 외주','h','https://www.wishket.com/'],
+['고용24','정부·공공','정부 채용정보','q','https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do?srcKeyword={q}'],
+['나라일터','정부·공공','공무원·공공 채용','h','https://www.gojobs.go.kr/'],
+['잡알리오','정부·공공','공공기관 채용','h','https://job.alio.go.kr/recruit.do'],
+['클린아이 잡플러스','정부·공공','지방공기업 채용','h','https://job.cleaneye.go.kr/'],
+['서울시 일자리포털','정부·공공','서울 공공·민간 일자리','h','https://job.seoul.go.kr/'],
+['하이브레인넷','학교·교직','대학 교수·강사 초빙','u','https://www.hibrain.net/'],
+['서울교육일자리','학교·교직','서울 학교 강사·기간제','h','https://work.sen.go.kr/'],
+['경기교육청 구인구직','학교·교직','경기 학교 강사·기간제','h','https://www.goe.go.kr/recruit/main.do'],
+['인천교육청','학교·교직','인천 학교 채용','u','https://www.ice.go.kr/'],
+['부산교육청','학교·교직','부산 학교 채용','h','https://www.pen.go.kr/'],
+['훈장마을','학교·교직','학원 강사','h','https://www.hunjang.com/'],
+['꿈길','학교·교직','학교 진로체험 프로그램','h','https://www.ggoomgil.go.kr/'],
+['자란다','어린이','유초등 과외·돌봄 선생님','h','https://jaranda.kr/'],
+['째깍악어','어린이','놀이·배움 선생님','h','https://www.tictoccroc.com/'],
+['중앙육아종합지원센터','어린이','어린이집 관련','h','https://central.childcare.go.kr/'],
+['아이사랑','어린이','어린이집·보육 정보','h','https://www.childcare.go.kr/'],
+['문화예술교육진흥원','센터·복지','예술교육','h','https://www.arte.or.kr/'],
+['서울시 평생학습포털','센터·복지','서울 평생학습','h','https://sll.seoul.go.kr/'],
+['경기도 지식','센터·복지','경기 평생학습','h','https://www.gseek.kr/'],
+['복지넷','센터·복지','복지관·복지시설','h','https://www.bokji.net/'],
+['청소년1388','센터·복지','청소년 기관','u','https://www.youth.go.kr/'],
+['현대백화점 문화센터','센터·복지','백화점 문화센터','h','https://www.ehyundai.com/newCulture/CT/CT000000_M.do'],
+['롯데 문화센터','센터·복지','백화점 문화센터','u','https://culture.lotteshopping.com/'],
+['홈플러스 문화센터','센터·복지','마트 문화센터','u','https://mschool.homeplus.co.kr/'],
+['이마트 컬처클럽','센터·복지','마트 문화센터','u','https://www.cultureclub.emart.com/'],
+['숨고','개인 강의','레슨·전문가 매칭','u','https://soomgo.com/pro'],
+['김과외','개인 강의','과외','h','https://kimstudy.com/'],
+['크몽','개인 강의','재능·외주·레슨','h','https://kmong.com/'],
+['탈잉','개인 강의','취미·실무 수업','h','https://www.taling.me/'],
+['프립','개인 강의','취미·체험 모임','h','https://www.frip.co.kr/'],
+['패스트캠퍼스','온라인 강의','강사 지원 화면','h','https://fastcampus.co.kr/instructor_apply'],
+['인프런','온라인 강의','강의 올리기 안내','h','https://www.inflearn.com/open-knowledge'],
+['유데미','온라인 강의','강의 올리기 안내','h','https://www.udemy.com/teaching/'],
+['클래스101','온라인 강의','온라인 수업','h','https://class101.net/ko'],
+['클래스유','온라인 강의','온라인 수업','h','https://www.classu.co.kr/'],
+['에어클래스','온라인 강의','온라인 수업','h','https://www.airklass.com/'],
+['네이버 카페','커뮤니티','카페 글 전체 검색','q','https://search.naver.com/search.naver?ssc=tab.cafe.all&query={q}'],
+['다음 카페','커뮤니티','카페 글 전체 검색','h','https://search.daum.net/search?w=cafe&q={q}'],
+['필름메이커스','커뮤니티','영화·영상 구인','u','https://www.filmmakers.co.kr/']
+].map(([name,cat,desc,st,url])=>({name,cat,desc,st,url}));
+
+// 분야: 이력서에서 찾을 말 / 추천 검색어 / 잘 맞는 갈래 / 꼭 볼 곳
+const FIELDS=[
+['영상·사진',['영상','촬영','편집','프리미어','애프터','다빈치','유튜브','사진','카메라','영화','방송'],['영상 강사','영상 편집','촬영'],['온라인 강의','개인 강의','일반 취업'],['필름메이커스','패스트캠퍼스','크몽','숨고']],
+['디자인·미술',['디자인','포토샵','일러스트','미술','드로잉','웹툰','피그마','공예','도예'],['미술 강사','디자인'],['센터·복지','개인 강의','어린이'],['문화예술교육진흥원','원티드','크몽']],
+['음악·공연',['음악','피아노','기타 연주','보컬','작곡','성악','무용','연극','뮤지컬','댄스','바이올린','드럼'],['음악 강사','예술 강사'],['센터·복지','어린이','개인 강의'],['문화예술교육진흥원','숨고']],
+['외국어',['영어','일본어','중국어','프랑스어','스페인어','토익','토플','통역','번역','오픽'],['영어 강사','외국어 강사'],['학교·교직','개인 강의','어린이'],['훈장마을','김과외']],
+['교과 수업',['수학','국어','과학','사회 과목','논술','입시','학원','과외','한국사'],['학원 강사','과외'],['학교·교직','개인 강의'],['훈장마을','김과외']],
+['학교·교원',['교원자격','정교사','기간제','시간강사','방과후','방과 후','늘봄','교육실습','담임'],['기간제 교사','방과후 강사'],['학교·교직','정부·공공'],['서울교육일자리','경기교육청 구인구직']],
+['대학·연구',['박사','석사','연구원','논문','겸임교수','대학교 강의','대학 강의','초빙교수','조교'],['시간강사','연구원'],['학교·교직','정부·공공'],['하이브레인넷','잡알리오']],
+['유아·아동',['보육교사','유치원','어린이집','유아','아동','놀이','돌봄','베이비시터'],['어린이 강사','보육교사'],['어린이','센터·복지'],['자란다','째깍악어']],
+['코딩·IT',['코딩','프로그래밍','파이썬','자바','개발자','소프트웨어','데이터','인공지능','앱 개발','웹 개발'],['코딩 강사','개발자'],['온라인 강의','일반 취업','학교·교직'],['인프런','패스트캠퍼스','원티드']],
+['운동·건강',['체육','수영','요가','필라테스','헬스','트레이너','생활체육','태권도','축구','스포츠지도사'],['체육 강사','수영 강사'],['센터·복지','어린이','개인 강의'],['숨고','현대백화점 문화센터']],
+['상담·복지',['상담','사회복지','심리','청소년지도사','요양','장애인'],['사회복지사','상담사'],['센터·복지','정부·공공'],['복지넷','청소년1388']],
+['사무·행정',['사무','행정','회계','총무','엑셀','컴활','컴퓨터활용','경리','비서'],['사무 보조','행정'],['일반 취업','정부·공공'],['잡코리아','나라일터']],
+['마케팅·기획',['마케팅','기획','홍보','브랜드','광고','콘텐츠'],['마케팅','콘텐츠 기획'],['일반 취업','온라인 강의'],['원티드','잡코리아']],
+['요리·매장',['바리스타','카페','요리','조리','제과','제빵','서빙','매장','편의점','판매','캐셔'],['카페','매장 관리'],['알바'],['알바몬','알바천국','당근알바']],
+['운전·현장',['운전','배송','물류','지게차','택배','포장','생산직'],['배송','물류'],['알바','일반 취업'],['벼룩시장','알바몬']]
+].map(([name,keys,words,cats,sites])=>({name,keys,words,cats,sites}));
+const REGIONS=['서울','경기','인천','부산','대구','광주','대전','울산','세종','강원','충북','충남','전북','전남','경북','경남','제주','수원','성남','용인','고양','부천','안양','안산','화성','평택','천안','청주','전주','창원','포항'];
+const CERTS=['정교사','교원자격증','보육교사','사회복지사','청소년지도사','스포츠지도사','생활체육지도','컴퓨터활용능력','운전면허','바리스타','평생교육사','한국어교원','직업능력개발훈련교사','정보처리기사','조리기능사','전기기사'];
+
+const $=s=>document.querySelector(s), KEY='ilgampan.v1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+const safeUrl=u=>{try{const x=new URL(u);return /^https?:$/.test(x.protocol)?x.href:''}catch{return''}};
+const STATUS=['관심','지원함','면접','합격','마침'],UNITS=['시급','건당','일급','월급'];
+const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function cleanJob(j){j=j&&typeof j==='object'?j:{};return{id:str(j.id,40)||id(),title:str(j.title,120),url:safeUrl(j.url||''),unit:UNITS.includes(j.unit)?j.unit:'시급',pay:Math.max(0,Math.min(1e9,Number(j.pay)||0)),place:str(j.place,40),due:/^\d{4}-\d\d-\d\d$/.test(j.due)?j.due:'',memo:str(j.memo,500),status:STATUS.includes(j.status)?j.status:'관심',at:Number(j.at)||Date.now()}}
+function clean(d){d=d&&typeof d==='object'?d:{};const p=d.profile;const arr=(a,ok)=>Array.isArray(a)?a.filter(ok):[];
+ return{word:str(d.word,60),place:str(d.place,40),seen:d.seen&&typeof d.seen==='object'?d.seen:{},jobs:arr(d.jobs,x=>x&&x.title).map(cleanJob),
+ profile:p&&Array.isArray(p.fields)?{fields:p.fields.filter(f=>f&&FIELDS.some(x=>x.name===f.name)).map(f=>({name:f.name,n:Number(f.n)||0,hits:arr(f.hits,x=>typeof x==='string')})),regions:arr(p.regions,x=>REGIONS.includes(x)),certs:arr(p.certs,x=>CERTS.includes(x)),years:Number(p.years)||0}:null}}
+let S;try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch{S=clean()}
+let cat='전체',timer;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch{toast('이 브라우저가 저장을 막고 있습니다. 보관 파일로 저장해 두세요.');return false}}
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(timer);timer=setTimeout(()=>e.hidden=true,3500)}
+const today=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const field=n=>FIELDS.find(f=>f.name===n);
+const query=()=>[S.place.trim(),S.word.trim()].filter(Boolean).join(' ');
+
+function ranked(){
+ const pts=new Map(SITES.map(s=>[s.name,0]));
+ (S.profile?.fields||[]).slice(0,3).forEach((f,i)=>{const d=field(f.name),w=3-i;
+  SITES.forEach(s=>{let p=0;const c=d.cats.indexOf(s.cat);if(c>=0)p+=3-c;if(d.sites.includes(s.name))p+=4;pts.set(s.name,pts.get(s.name)+p*w)})});
+ return SITES.filter(s=>pts.get(s.name)>0).sort((a,b)=>pts.get(b.name)-pts.get(a.name));
+}
+const DEFAULT=['알바몬','알바천국','당근알바','잡코리아','하이브레인넷','고용24','숨고','네이버 카페'];
+function picks(){const r=ranked().slice(0,8);for(const n of DEFAULT)if(r.length<8&&!r.some(s=>s.name===n))r.push(SITES.find(s=>s.name===n));return r}
+async function copy(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}}
+function openSite(name){
+ const s=SITES.find(x=>x.name===name),q=query();if(!s)return;
+ const has=s.url.includes('{q}');
+ const url=has&&!q?new URL(s.url).origin:s.url.replace('{q}',encodeURIComponent(q));
+ const c=q&&s.st!=='q'?copy(q):null;
+ window.open(url,'_blank','noopener');
+ S.seen[name]=today();save();renderFind();
+ if(c)c.then(ok=>ok&&toast(`‘${q}’을(를) 복사했습니다. ${name} 검색 칸에 붙여 넣으세요.`));
+}
+function renderFind(){
+ const f=S.profile?.fields||[];
+ const words=f.length?[...new Set(f.slice(0,3).flatMap(x=>field(x.name).words))].slice(0,7):['강사','방과후 강사','학원 강사','사무 보조','카페'];
+ $('#words').innerHTML=words.map(w=>`<button class="chip" data-word="${esc(w)}" aria-pressed="${w===S.word}">${esc(w)}</button>`).join('');
+ $('#tearhead').textContent=f.length?'이력서에 맞춰 고른 곳':'먼저 볼 만한 곳';
+ const t=today();
+ $('#tears').innerHTML=picks().map(s=>`<button class="tear ${S.seen[s.name]===t?'seen':''}" data-open="${s.name}" aria-label="${s.name} 열기${S.seen[s.name]===t?', 오늘 봄':''}">${s.name.length>7?s.name.replace(/ .*/,'').slice(0,7):s.name}</button>`).join('');
+ $('#filters').innerHTML=['전체',...CATS].map(c=>`<button class="chip" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+ $('#board').innerHTML=CATS.filter(c=>cat==='전체'||c===cat).map(c=>`<div class="group"><h3>${c}</h3><ul class="sites">${SITES.filter(s=>s.cat===c).map(s=>{
+  const seen=S.seen[s.name]===t,l=seen?'오늘 봄':s.st==='q'?'바로 검색':s.st==='u'?'확인 못 함':'첫 화면';
+  return`<li><button class="site" data-open="${s.name}"><b>${s.name}</b><small>${s.desc}</small><em class="${s.st==='q'&&!seen?'ok':''}">${l}</em></button></li>`}).join('')}</ul></div>`).join('');
+}
+
+function analyze(text){
+ const t=text.replace(/\s+/g,' ');
+ const fields=FIELDS.map(f=>{let n=0;const hits=[];for(const k of f.keys){const c=t.split(k).length-1;if(c){n+=Math.min(c,4)+1;hits.push(k)}}return{name:f.name,n,hits}}).filter(f=>f.n).sort((a,b)=>b.n-a.n).slice(0,4);
+ const years=Math.max(0,...[...t.matchAll(/(?:경력|총)\s*:?\s*(\d{1,2})\s*년/g),...t.matchAll(/(\d{1,2})\s*년\s*(?:차|경력|간)/g)].map(m=>+m[1]).filter(n=>n<=50));
+ return{fields,years,regions:REGIONS.filter(r=>t.includes(r)).slice(0,5),certs:CERTS.filter(c=>t.includes(c))};
+}
+function renderCv(){
+ const p=S.profile,e=$('#result');
+ if(!p){e.innerHTML='<h2>추천 결과</h2><p class="empty">이력서를 넣으면 맞는 분야, 찾을 말, 먼저 볼 사이트가 여기에 나옵니다.</p>';return}
+ const words=[...new Set(p.fields.slice(0,3).flatMap(f=>field(f.name).words))];
+ e.innerHTML=`<div><h2>${esc(p.fields.map(f=>f.name).slice(0,2).join(', '))} 쪽이 맞습니다</h2><p class="note">이력서에 나온 말을 세어 고른 결과입니다. 자격 요건은 공고에서 꼭 확인하세요.</p></div>
+ <ul class="result">${p.fields.map(f=>`<li><b>${esc(f.name)}</b><br><span class="note">이력서에서 찾은 말: ${esc(f.hits.join(', '))}</span></li>`).join('')}
+ ${p.years?`<li><b>경력</b> ${p.years}년</li>`:''}${p.certs.length?`<li><b>자격</b> ${esc(p.certs.join(', '))}</li>`:''}${p.regions.length?`<li><b>이력서에 나온 지역</b> ${esc(p.regions.join(', '))}</li>`:''}</ul>
+ <div><h3>이 말로 찾아보세요</h3><div class="chips">${words.map(w=>`<button class="chip" data-word="${esc(w)}" data-go="1">${esc(w)}</button>`).join('')}</div></div>
+ <div><h3>먼저 볼 곳</h3><ul class="result">${ranked().slice(0,6).map(s=>`<li><button class="site" data-open="${s.name}"><b>${s.name}</b><small>${s.desc}</small><em>${s.cat}</em></button></li>`).join('')}</ul></div>
+ <button class="btn" id="forget">분석 결과 지우기</button>`;
+}
+
+function match(j){
+ const p=S.profile;if(!p)return null;
+ const t=[j.title,j.memo].join(' ');let n=0;const why=[];
+ p.fields.forEach((f,i)=>{const h=field(f.name).keys.filter(k=>t.includes(k));if(h.length){n+=[50,30,20,10][i]||10;why.push(f.name)}});
+ if(j.place&&p.regions.some(r=>j.place.includes(r))){n+=25;why.push('지역')}
+ if(p.certs.some(c=>t.includes(c))){n+=25;why.push('자격')}
+ return{n:Math.min(n,100),why};
+}
+const grade=m=>!m?'이력서를 넣으면 나옵니다':m.n>=60?'잘 맞음':m.n>=25?'조금 맞음':'겹치는 말 없음';
+function left(d){if(!d)return'';const a=d.split('-'),b=today().split('-');return Math.round((Date.UTC(a[0],a[1]-1,a[2])-Date.UTC(b[0],b[1]-1,b[2]))/864e5)}
+function renderJobs(){
+ const by=$('#sort').value,js=[...S.jobs];
+ js.sort((a,b)=>by==='new'?b.at-a.at:by==='due'?dueKey(a)-dueKey(b):(match(b)?.n||0)-(match(a)?.n||0)||b.at-a.at);
+ $('#jobs').innerHTML=!js.length?'<p class="empty">아직 찜한 공고가 없습니다. 마음에 드는 공고를 찾으면 위의 ‘공고 적어 넣기’에 주소와 급여를 적어 두세요.</p>':
+ `<table><thead><tr><th>공고</th><th>급여</th><th>지역</th><th>마감</th><th>나와 맞는지</th><th>진행</th><th>할 일</th></tr></thead><tbody>${js.map(j=>{const m=match(j),d=left(j.due);
+ return`<tr><td>${j.url?`<a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>`:`<b>${esc(j.title)}</b>`}${j.memo?`<br><span class="note">${esc(j.memo)}</span>`:''}</td>
+ <td class="num" data-l="급여">${j.pay?`${j.unit} ${j.pay.toLocaleString('ko-KR')}원`:'안 적음'}</td><td data-l="지역">${esc(j.place)||'안 적음'}</td>
+ <td class="num ${d!==''&&d<=3?'late':''}" data-l="마감">${d===''?'안 적음':d<0?'지남':d===0?'오늘 마감':d+'일 남음'}</td>
+ <td data-l="나와 맞는지">${grade(m)}${m?.why.length?`<br><span class="note">${esc(m.why.join(', '))}</span>`:''}</td>
+ <td><select data-status="${esc(j.id)}" aria-label="${esc(j.title)} 진행">${STATUS.map(s=>`<option ${s===j.status?'selected':''}>${s}</option>`).join('')}</select></td>
+ <td><button class="btn plain" data-share="${esc(j.id)}">친구에게 보내기</button><button class="btn plain" data-del="${esc(j.id)}">지우기</button></td></tr>`}).join('')}</tbody></table>`;
+}
+function dueKey(j){const d=left(j.due);return d===''?1e6:d<0?1e5-d:d}
+const shareText=j=>['[일감판 공고]','제목: '+j.title,j.pay?`급여: ${j.unit} ${j.pay}`:'',j.place?'지역: '+j.place:'',j.due?'마감: '+j.due:'',j.memo?'메모: '+j.memo:'',j.url?'주소: '+j.url:''].filter(Boolean).join('\n');
+function parseShare(t){const g=k=>(t.match(new RegExp('^\\s*'+k+':\\s*(.+)$','m'))||[])[1]?.trim()||'';const pay=g('급여').match(/^(\S+)\s+([\d,]+)/);const title=g('제목');return title?cleanJob({title,url:g('주소'),unit:pay?.[1],pay:pay?pay[2].replace(/,/g,''):0,place:g('지역'),due:g('마감'),memo:g('메모')}):null}
+
+async function unzipText(file){
+ const b=new Uint8Array(await file.arrayBuffer()),v=new DataView(b.buffer);let e=b.length-22;
+ while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
+ let p=v.getUint32(e+16,true),out='';const n=v.getUint16(e+10,true);
+ for(let i=0;i<n;i++){
+  const m=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),o=v.getUint32(p+42,true);
+  const name=new TextDecoder().decode(b.subarray(p+46,p+46+nl));
+  if(/^(word\/document|Contents\/section\d+)\.xml$/.test(name)){
+   const st=o+30+v.getUint16(o+26,true)+v.getUint16(o+28,true),raw=b.subarray(st,st+size);
+   const xml=m===8?await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():new TextDecoder().decode(raw);
+   const doc=new DOMParser().parseFromString(xml.replace(/<\/(w:p|hp:p)>/g,'\n</$1>'),'application/xml');out+=doc.documentElement.textContent+'\n';
+  }
+  p+=46+nl+xl+cl;
+ }
+ if(!out.trim())throw 0;return out.replace(/\n{3,}/g,'\n\n').trim();
+}
+
+function show(t){['find','cv','saved'].forEach(x=>$('#'+x).hidden=x!==t);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));({find:renderFind,cv:renderCv,saved:renderJobs})[t]();scrollTo(0,0)}
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.tab)show(d.tab);
+ else if(d.open)openSite(d.open);
+ else if(d.cat){cat=d.cat;const x=$('#filters').scrollLeft;renderFind();$('#filters').scrollLeft=x}
+ else if(d.word){S.word=d.word;$('#word').value=d.word;save();d.go?show('find'):renderFind()}
+ else if(d.del){const j=S.jobs.find(x=>x.id===d.del);if(j&&confirm(`‘${j.title}’ 공고를 지울까요? 되돌릴 수 없습니다.`)){S.jobs=S.jobs.filter(x=>x!==j);save();renderJobs()}}
+ else if(d.share){const j=S.jobs.find(x=>x.id===d.share);if(!j)return;const t=shareText(j);
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){try{await navigator.share({text:t});return}catch(e){if(e.name==='AbortError')return}}
+  toast(await copy(t)?'공고를 복사했습니다. 친구에게 붙여 넣어 보내세요.':'복사하지 못했습니다. 공고 주소를 직접 보내 주세요.')}
+ else if(b.id==='analyze'){const t=$('#text').value.trim();if(!t)return toast('이력서 내용을 먼저 넣어 주세요.');const p=analyze(t);if(!p.fields.length)return toast('분야를 찾지 못했습니다. 해 본 일과 과목을 더 적어 주세요.');
+  S.profile=p;if(!S.word)S.word=$('#word').value=field(p.fields[0].name).words[0];if(save())toast('분석을 마쳤습니다.');renderCv();$('#result').scrollIntoView({block:'start'})}
+ else if(b.id==='forget'){S.profile=null;$('#text').value='';$('#file').value='';save();renderCv()}
+ else if(b.id==='take'){const j=parseShare($('#paste').value);if(!j)return toast('‘제목:’ 줄을 찾지 못했습니다. 받은 글을 전부 붙여 넣어 주세요.');S.jobs.push(j);if(save())toast('공고를 저장했습니다.');$('#paste').value='';$('#pastebox').open=false;renderJobs()}
+ else if(b.id==='export'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`일감판_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+});
+$('#word').addEventListener('input',e=>{S.word=e.target.value.slice(0,60);save();document.querySelectorAll('#words .chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.word===S.word))});
+$('#place').addEventListener('input',e=>{S.place=e.target.value.slice(0,40);save()});
+$('#sort').addEventListener('change',renderJobs);
+$('#jobs').addEventListener('change',e=>{const j=S.jobs.find(x=>x.id===e.target.dataset.status);if(j){j.status=e.target.value;save()}});
+$('#form').addEventListener('submit',e=>{e.preventDefault();const o=Object.fromEntries(new FormData(e.target));if(o.url&&!safeUrl(o.url))return toast('주소는 http나 https로 시작해야 합니다.');o.title=o.title.trim();if(!o.title)return toast('공고 제목을 적어 주세요.');o.pay=o.pay.replace(/[^\d]/g,'');S.jobs.push(cleanJob(o));if(save())toast('공고를 저장했습니다.');e.target.reset();$('#addbox').open=false;renderJobs()});
+$('#file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>2e7)throw 0;$('#text').value=/\.txt$/i.test(f.name)?await f.text():await unzipText(f);toast('파일을 읽었습니다. 내용을 확인하고 분석을 눌러 주세요.')}catch{toast('이 파일은 읽지 못했습니다. 내용을 복사해 붙여 넣어 주세요.')}});
+$('#import').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const raw=JSON.parse(await f.text());if(!Array.isArray(raw.jobs))throw 0;const n=clean(raw);const have=new Set(S.jobs.map(j=>j.id)),add=n.jobs.filter(j=>!have.has(j.id));S.jobs.push(...add);if(!S.profile)S.profile=n.profile;if(save())toast(`공고 ${add.length}개를 불러왔습니다.`);renderJobs()}catch{toast('일감판 보관 파일이 아닙니다.')}});
+$('#word').value=S.word;$('#place').value=S.place;show('find');
+</script>
+</body>
+</html>
