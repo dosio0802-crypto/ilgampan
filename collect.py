@@ -1,6 +1,7 @@
 """공공데이터포털 공식 자료에서 접수 중인 공고를 모아 jobs.js로 적는다.
-인증키는 환경 변수 DATA_GO_KR_KEY로만 받고, 화면이나 파일에 남기지 않는다."""
-import datetime, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+인증키는 환경 변수 DATA_GO_KR_KEY로만 받고, 화면이나 파일에 남기지 않는다.
+인증키가 없으면 같은 세 곳의 공개 목록 화면을 1초에 한 쪽씩 읽는다. 막힌 화면은 우회하지 않는다."""
+import datetime, html, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 KEY = os.environ.get('DATA_GO_KR_KEY', '').strip()
@@ -118,10 +119,97 @@ def gojobs():
     return out
 
 
+def page_of(url):
+    time.sleep(1)
+    # 파이썬에 인증서 묶음이 없는 맥이 있어, 시스템 인증서로 확인하는 curl을 쓴다
+    r = subprocess.run(['curl', '-sSL', '--proto', '=https', '-m', '30', '-A', 'Mozilla/5.0 (compatible; ilgampan-list-reader/1.0)',
+                        '-w', '\n%{http_code}', url], capture_output=True)
+    body, _, code = r.stdout.decode('utf-8', 'replace').rpartition('\n')
+    if r.returncode or code != '200':
+        raise RuntimeError(f'응답 {code or r.returncode}')
+    return body
+
+
+def find(pat, s, n=1):
+    m = re.search(pat, s, re.S)
+    return m.group(n) if m else ''
+
+
+def seoul_edu_web():
+    out, page, total = [], 1, 0
+    base = 'https://work.sen.go.kr/work/search/recInfo/'
+    while page <= 10:
+        t = page_of(f'{base}BD_selectSrchRecInfo.do?q_currPage={page}&q_rowPerPage=300')
+        total = int(find(r'검색건수\s*<span>([\d,]+)건', t).replace(',', '') or 0)
+        rows = t.split('<li class="flex_cont">')[1:]
+        for r in rows:
+            r = re.sub(r'<!--.*?-->', '', r, flags=re.S)
+            sn = find(r'q_rcrtSn=(\d+)', r)
+            tag = {text(k, 20): v for k, v in re.findall(r'<p class="tag_title">(.*?)</p>(.*?)(?=<p class="tag_title">|</div>)', r, re.S)}
+            due = find(r'~\s*(\d{4}\.\d{2}\.\d{2})', tag.get('접수기간', ''))
+            out.append(job('서울교육일자리', sn, find(r'<h4 class="list_title">(.*?)</h4>', r), find(r'<span class="s_title">([^|<]*)', r),
+                           '서울 ' + text(tag.get('모집정보'), 40), tag.get('보수/임금'), due,
+                           f"{tag.get('과목(담당업무)', '')} {tag.get('직무분야', '')}", f'{base}BD_selectRecDetail.do?q_rcrtSn={sn}'))
+        if not rows or page * 300 >= total:
+            break
+        page += 1
+    return check(out, total)
+
+
+def alio_web():
+    out, page, total = [], 1, 0
+    while page <= 20:
+        t = page_of(f'https://job.alio.go.kr/recruit.do?pageNo={page}&pageSet=100&ing=2')
+        rows = [x for x in re.findall(r'<tr>(.*?)</tr>', t, re.S) if 'recruitview.do?idx=' in x and '진행중' in x]
+        for r in rows:
+            c = re.findall(r'<td[^>]*>(.*?)</td>', r, re.S)
+            sn = find(r'recruitview\.do\?idx=(\d+)', r)
+            total = total or int(text(c[1], 9))
+            due = find(r'(\d{2}\.\d{2}\.\d{2})', c[7])
+            out.append(job('잡알리오', sn, c[2], c[3], c[4], c[5], '20' + due if due else '', '', f'https://job.alio.go.kr/recruitview.do?idx={sn}'))
+        if len(rows) < 100:
+            break
+        page += 1
+    return check(out, total)
+
+
+def gojobs_web():
+    # 지난 공고까지 1,600쪽이 넘어, 최근 14일에 올라온 것만 읽는다
+    since = (NOW.date() - datetime.timedelta(days=14)).isoformat()
+    out, page, seen = [], 1, set()
+    while page <= 200:
+        t = page_of(f'https://www.gojobs.go.kr/apmList.do?pageIndex={page}')
+        new = 0
+        for r in re.findall(r'<tr\s*>(.*?)</tr>', t, re.S):
+            sn = find(r"fn_apmView\('020', '(\d+)'\)", r)
+            if not sn or sn in seen:
+                continue
+            seen.add(sn)
+            c = re.findall(r'<td[^>]*>(.*?)</td>', r, re.S)
+            if day(c[3]) < since:
+                continue
+            new += 1
+            org = text(c[2], 60)
+            out.append(job('나라일터', sn, c[1], org, org, '', c[4], '', f'https://www.gojobs.go.kr/apmView.do?empmnsn={sn}'))
+        if not new:
+            break
+        page += 1
+    return check(out, 0)
+
+
+def check(rows, total):
+    # 화면 모양이 바뀌면 엉뚱한 글이 들어오므로, 제목과 마감일이 거의 다 있어야 받은 것으로 친다
+    good = [j for j in rows if j['t'] and j['i'] and j['d']]
+    if not good or len(good) < 0.8 * max(len(rows), total):
+        raise RuntimeError(f'목록 모양이 달라짐 ({len(good)}/{max(len(rows), total)})')
+    return good
+
+
+# 채용 공고가 아니라 결과나 일정을 알리는 글
+NOTICE = re.compile(r'합격자|전형\s*결과|시험\s*결과|채용\s*결과|선발\s*결과|면접\s*(시험\s*)?일정|채용\s*취소|공고\s*취소')
+
+
 def main():
-    if not KEY:
-        print('인증키가 아직 없어 모으지 않았습니다.')
-        return 0
     old = {}
     if os.path.exists('jobs.js'):
         try:
@@ -130,7 +218,7 @@ def main():
         except (ValueError, KeyError, IndexError):
             pass
     jobs, failed = [], []
-    for name, fn in (('서울교육일자리', seoul_edu), ('잡알리오', alio), ('나라일터', gojobs)):
+    for name, fn in (('서울교육일자리', seoul_edu if KEY else seoul_edu_web), ('잡알리오', alio if KEY else alio_web), ('나라일터', gojobs if KEY else gojobs_web)):
         try:
             rows = fn()
         except Exception as e:  # 한 곳이 막혀도 나머지는 보여 준다. 막힌 곳은 지난번 것을 쓴다
@@ -143,7 +231,7 @@ def main():
     seen, keep = set(), []
     for j in jobs:
         k = (re.sub(r'\W', '', j['t']), re.sub(r'\W', '', j['o']))
-        if not j['t'] or k in seen or (j['d'] and j['d'] < TODAY):
+        if not j['t'] or NOTICE.search(j['t']) or k in seen or (j['d'] and j['d'] < TODAY):
             continue
         seen.add(k)
         keep.append(j)

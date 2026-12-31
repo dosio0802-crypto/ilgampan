@@ -375,11 +375,15 @@ function renderHits(){
 const POSTS=(window.JOBS&&Array.isArray(JOBS.list)?JOBS.list:[]).filter(j=>j&&j.t);
 const AREAS=new Map();
 // 공고 지역은 '서울 강남구', '서울,부산'처럼 적혀 있다. 알아들은 곳만 모은다
-function postAreas(j){const k=j.a||'';if(!AREAS.has(k)){let m=matchArea(k);if(!m.length)m=k.split(/[,·\/]/).flatMap(x=>matchArea(x.replace(/\(.*?\)/g,'')));if(!m.length)m=k.split(/\s+/).slice(0,1).flatMap(matchArea);AREAS.set(k,m.map(x=>x.p))}return AREAS.get(k)}
-function scorePost(j){
+function postAreas(j){const k=j.a||'';if(!AREAS.has(k)){let m=matchArea(k);if(!m.length)m=k.split(/[,·\/]/).flatMap(x=>matchArea(x.replace(/\(.*?\)/g,'')));if(!m.length)m=k.split(/\s+/).slice(0,1).flatMap(matchArea);if(!m.length){const o=k.match(/(?<![가-힣])(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)/);if(o)m=matchArea(o[1]).filter(x=>x.p.length===1)}AREAS.set(k,m.map(x=>x.p))}return AREAS.get(k)}
+// 찾는 말과 글자만 겹치고 뜻이 다른 말은 견주기 전에 지운다
+const FALSE=/영상\s*의학|방송\s*댄스|방송\s*통신/g;
+// some=true면 찾는 말이 일부만 들어 있어도 비슷한 공고로 친다
+function scorePost(j0,some){
+ const j={...j0,t:j0.t.replace(FALSE,' '),b:(j0.b||'').replace(FALSE,' ')};
  const p=S.profile,why=[],words=S.word.trim().split(/\s+/).filter(w=>w.length>1);let n=0,job=false;
  const hit=words.filter(w=>j.t.includes(w)),soft=words.filter(w=>!hit.includes(w)&&(j.b||'').includes(w));
- if(words.length){n+=40*hit.length/words.length+15*soft.length/words.length;if(hit.length+soft.length===words.length)job=true;if(hit.length)why.push(`제목에 ‘${hit.join(' ')}’`)}
+ if(words.length){n+=40*hit.length/words.length+15*soft.length/words.length;if(some?hit.length+soft.length:hit.length+soft.length===words.length)job=true;if(some&&hit.includes(words[0]))n+=30;if(hit.length)why.push(`제목에 ‘${hit.join(' ')}’`)}
  (p?.fields||[]).forEach((f,i)=>{const k=field(f.name).keys,a=k.some(x=>j.t.includes(x)),b=!a&&k.some(x=>(j.b||'').includes(x));if(a||b){n+=(a?30:12)/(i+1);job=true;why.push(f.name)}});
  if(!job)return null;
  const want=S.area?(S.area.lv?[BYPATH.get(S.area.k).p.slice(0,S.area.lv)]:[]):S.place.trim()?matchArea(S.place).map(x=>x.p):(p?.regions||[]).map(k=>BYPATH.get(k).p);
@@ -388,13 +392,15 @@ function scorePost(j){
   else why.push('지역은 공고에서 확인')}
  const all=j.t+' '+(j.b||''),have=CERTS.filter(c=>p?.certs.includes(c)&&all.includes(c)),need=p?CERTS.filter(c=>!p.certs.includes(c)&&all.includes(c)):[];
  if(have.length){n+=10;why.push('자격 '+have.join(', '))}
- return{j,n:Math.min(99,Math.round(n)),why,need};
+ return{j:j0,n:Math.min(99,Math.round(n)),why,need};
 }
 function renderMine(){
  const e=$('#mine'),ready=POSTS.length&&(S.profile||S.word.trim());e.hidden=!ready;if(!ready)return;
- const r=POSTS.filter(j=>!(j.d&&left(j.d)<0)).map(scorePost).filter(Boolean).sort((a,b)=>b.n-a.n||(a.j.d||'9').localeCompare(b.j.d||'9'));
+ const open=POSTS.filter(j=>!(j.d&&left(j.d)<0)),pick=some=>open.map(j=>scorePost(j,some)).filter(Boolean);
+ let r=pick(false);const near0=!r.length&&S.word.trim().split(/\s+/).length>1;if(near0)r=pick(true);
+ r.sort((a,b)=>b.n-a.n||(a.j.d||'9').localeCompare(b.j.d||'9'));
  const saved=new Set(S.jobs.map(j=>j.id));
- e.innerHTML=`<h2>나에게 맞는 공고 ${r.length}개</h2><p class="note">접수 중인 공고 ${POSTS.length.toLocaleString('ko-KR')}개를 ${S.profile?'이력서와 ':''}찾는 말, 지역으로 견줬습니다. ${esc(JOBS.at)}에 받은 공고입니다.${JOBS.failed?.length?` ${esc(JOBS.failed.join(', '))}은(는) 새로 받지 못해 지난 공고입니다.`:''}</p>`+
+ e.innerHTML=`<h2>${near0&&r.length?'비슷한 공고':'나에게 맞는 공고'} ${r.length}개</h2><p class="note">${near0&&r.length?`‘${esc(S.word.trim())}’에 꼭 맞는 공고가 없어 일부만 맞는 것을 보여 줍니다. `:''}서울교육일자리·잡알리오·나라일터의 접수 중인 공고 ${open.length.toLocaleString('ko-KR')}개를 ${S.profile?'이력서와 ':''}찾는 말, 지역으로 견줬습니다. ${esc(JOBS.at)}에 받은 공고입니다.${JOBS.failed?.length?` ${esc(JOBS.failed.join(', '))}은(는) 새로 받지 못해 지난 공고입니다.`:''}</p>`+
  (r.length?r.slice(0,shown).map(({j,why,need})=>{const d=left(j.d),id=(j.s+j.i).slice(0,40);return`<article class="post"><div><a href="${esc(safeUrl(j.u))}" target="_blank" rel="noopener noreferrer">${esc(j.t)}</a><br><span class="note">${esc([j.o,j.a!==j.o?j.a:'',j.p,j.s].filter(Boolean).join(', '))}</span><br><span class="why">${esc(why.join(', '))}</span>${need.length?`<br><span class="note">공고에 ‘${esc(need.join(', '))}’ 자격이 나옵니다. 꼭 필요한지 확인하세요</span>`:''}</div><div class="row"><span class="${d!==''&&d<=3?'late':''}">${d===''?'마감일 확인':d===0?'오늘 마감':d+'일 남음'}</span><button class="btn" data-keep="${esc(id)}" ${saved.has(id)?'disabled':''}>${saved.has(id)?'찜함':'찜하기'}</button></div></article>`}).join('')+(r.length>shown?`<button class="btn" id="more">${Math.min(10,r.length-shown)}개 더 보기</button>`:'')
  :'<p class="empty">맞는 공고가 없습니다. 지역을 넓히거나 찾는 말을 짧게 바꿔 보세요.</p>');
 }
